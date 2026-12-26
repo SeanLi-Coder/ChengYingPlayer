@@ -449,6 +449,140 @@ def test_manifest_video_with_cover_backups_keeps_only_the_video_stream():
     )
 
 
+def wrapped_manifest_video():
+    """The current site shape: JSON-wrapped manifests and fallback URLs.
+
+    The live response moved its primary video URL to a new CDN host that is not
+    on the media allowlist.  It still supplies a fallback on the already trusted
+    CDN, but wraps both that URL list and the H265/videoResource manifests in a
+    ``{type: json, json: ...}`` descriptor.  The explicit codec fields were also
+    dropped from the representations.
+    """
+    primary = "https://k0u76yfdya0y10z.djvod.ndcimgs.com/upic/video.mp4"
+    primary_h265 = "https://k0u76yfdya0y10z.djvod.ndcimgs.com/upic/video-h265.mp4"
+    h264_backup = MEDIA + "?h264-backup"
+    h265_backup = MEDIA + "?h265-backup"
+    h264_representation = {
+        "id": 1,
+        "url": primary,
+        "backupUrl": [h264_backup],
+        "width": 720,
+        "height": 1280,
+        "avgBitrate": 2153,
+        "maxBitrate": 4900,
+    }
+    h265_representation = {
+        "id": 1,
+        "url": primary_h265,
+        "backupUrl": [h265_backup],
+        "width": 720,
+        "height": 1280,
+        "avgBitrate": 1124,
+        "maxBitrate": 3000,
+        "fileSize": 2_333_859,
+    }
+    return feed(
+        duration=16550,
+        photoUrl=primary,
+        manifest={
+            "mediaType": 2,
+            "adaptationSet": [
+                {
+                    "id": 1,
+                    "representation": [
+                        {
+                            **h264_representation,
+                            "backupUrl": {
+                                "type": "json",
+                                "json": [h264_backup],
+                            },
+                        }
+                    ],
+                }
+            ],
+        },
+        manifestH265={
+            "type": "json",
+            "json": {
+                "adaptationSet": [
+                    {
+                        "id": 1,
+                        "representation": [
+                            h265_representation,
+                            {
+                                "id": 2,
+                                "url": MEDIA + "?h265-low",
+                                "width": 540,
+                                "height": 960,
+                                "avgBitrate": 400,
+                            },
+                        ],
+                    }
+                ]
+            },
+        },
+        videoResource={
+            "type": "json",
+            "json": {
+                "h264": {
+                    "adaptationSet": [
+                        {
+                            "id": 1,
+                            "representation": [
+                                {**h264_representation, "fileSize": 4_455_813}
+                            ],
+                        }
+                    ]
+                },
+                "hevc": {
+                    "adaptationSet": [
+                        {"id": 1, "representation": [h265_representation]}
+                    ]
+                },
+            },
+        },
+    )
+
+
+def test_current_json_wrapped_manifests_recover_trusted_video_backups():
+    """Wrapped H264/H265 manifests must yield both highest-quality codecs."""
+    parsed = ks.parse_video(wrapped_manifest_video())
+    assert parsed.media_type == "video"
+    assert [
+        (asset.width, asset.height, asset.video_codec) for asset in parsed.assets
+    ] == [(720, 1280, "h264"), (720, 1280, "hevc")]
+    assert [asset.candidates for asset in parsed.assets] == [
+        [MEDIA + "?h264-backup"],
+        [MEDIA + "?h265-backup"],
+    ]
+    assert all(
+        url.startswith(MEDIA)
+        for asset in parsed.assets
+        for url in asset.candidates
+    )
+    assert not any(
+        "h265-low" in url for asset in parsed.assets for url in asset.candidates
+    )
+
+
+def test_json_manifest_wrapping_does_not_widen_the_media_allowlist():
+    """Only the site's already trusted fallback host may supply video bytes."""
+    assert ks.is_media_url(MEDIA)
+    assert not ks.is_media_url(
+        "https://k0u76yfdya0y10z.djvod.ndcimgs.com/upic/video.mp4"
+    )
+    value = wrapped_manifest_video()
+    value["photo"]["manifest"]["adaptationSet"][0]["representation"][0][
+        "backupUrl"
+    ] = {"type": "json", "json": [
+        "https://k0u76yfdya0y10z.djvod.ndcimgs.com/upic/video.mp4"
+    ]}
+    value["photo"].pop("manifestH265")
+    value["photo"].pop("videoResource")
+    value["photo"]["photoUrl"] = None
+    assert ks.parse_video(value).assets == []
+
+
 def album_feed(media_id="3xalbum1", photo_urls=None):
     return {
         "photo": {
@@ -835,7 +969,7 @@ def test_highest_bitrate_within_same_codec_without_cross_codec_comparison():
     assert video.assets[0].size == 5_000_000
 
 
-def test_unknown_codec_is_not_ranked_against_another_unknown_codec():
+def test_codec_is_inferred_from_manifest_sections_when_explicit_fields_are_missing():
     low = {
         "id": "unknown-hevc",
         "url": MEDIA + "?hevc",
@@ -857,7 +991,7 @@ def test_unknown_codec_is_not_ranked_against_another_unknown_codec():
         )
     )
     assert len(video.assets) == 2
-    assert all(asset.video_codec is None for asset in video.assets)
+    assert [asset.video_codec for asset in video.assets] == ["h264", "hevc"]
 
 
 @pytest.mark.skipif(
@@ -1537,6 +1671,39 @@ def test_short_item_rest_response_reobserved_after_identity_known(monkeypatch):
     monkeypatch.setattr(ks, "sync_playwright", browser.playwright)
     result = ks.discover("https://v.kuaishou.com/share123")
     assert result.videos[0].media_id == "3xvideo1" and not browser.responses
+
+
+def test_graphql_captcha_error_is_reported_as_verification_required(monkeypatch):
+    """A null detail with ``errors: [Need captcha]`` must not look structural."""
+    raw = json.dumps(
+        {
+            "errors": [{"message": "Need captcha"}],
+            "data": {
+                "visionVideoDetail": None,
+                "captcha": {
+                    "url": "https://captcha.zt.kuaishou.com/iframe/index.html"
+                },
+            },
+        }
+    ).encode()
+    response = SimpleNamespace(
+        url="https://www.kuaishou.com/graphql",
+        headers={},
+        body=lambda: raw,
+        request=SimpleNamespace(
+            post_data_json={
+                "operationName": "visionVideoDetail",
+                "variables": {"photoId": "3xvideo1"},
+            }
+        ),
+    )
+    browser = BrowserFixture(state={}, responses=[response])
+    monkeypatch.setattr(ks, "sync_playwright", browser.playwright)
+    with pytest.raises(AuthenticationRequiredError) as error:
+        ks.discover(VIDEO)
+    assert error.value.issue_code == SiteIssueCode.VERIFICATION_REQUIRED
+    assert "security verification" in str(error.value)
+    assert browser.closed
 
 
 def test_local_web_filter_has_distinct_network_error(monkeypatch):

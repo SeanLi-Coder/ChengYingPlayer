@@ -12,6 +12,30 @@
 这是澄影视界播放器，不是独立的 Local Video Cutter 项目。
 文档中的历史观察截至 **2026-09-25**；开始前以当前源码、用户新要求和实际测试为准。
 
+## 2026-12-27 快手 JSON 包装清单与 7 条最高画质交付（v0.2.97 候选）
+
+用户给出 7 个快手 `/f/` 分享链接并要求最高画质。当前站点主视频地址改为
+此前不可信的 `*.djvod.ndcimgs.com`，同时仍提供旧可信 CDN 的 `backupUrl`；
+但 `backupUrl`、`manifestH265`、`videoResource` 都包成了
+`{type:"json", json:...}`，representation 也不再带 `videoCodec`。旧解析器
+忽略了可信备用地址及这两种封装，7 条在 v0.2.96 都得到 0 个视频候选。
+修复只在 `app/kuaishou.py`：解开 JSON 描述器、从 `manifestH265` /
+`videoResource` 的字段名补 codec 提示，并保持原可信域名、尺寸和画质筛选；
+没有把新主域名加入白名单。GraphQL `Need captcha` 信封现在正确抛出既有的
+`verification_required`，不再误报身份缺失。
+
+离线验证：新增 3 项快手回归；helper 全量 **2018 passed + 65 subtests**、
+隔离上游 **1405 passed**、ruff、vendor 校验、下载中心 332 项、代理 UI 63 项、
+发布策略 19 项和交付策略 20 项全部通过。实站 7 条均只有 720x1280 可验证
+视频档，生产解析得到 H.264/HEVC 双最高档候选，已全部下载为 H.264+AAC、
+完整解码通过、无 `.part` 残留，共 31,923,640 字节，保存在
+`/Users/lixiang/Downloads` 的原生作者目录。详细根因、命令、实站边界与
+清理见 [快手 JSON 包装清单交接](handoffs/2026-12-27-kuaishou-wrapped-manifests.md)。
+
+发布：基于 `28a2434b` 的 `qwen/kuaishou-video-download-fix`，候选
+**v0.2.97 / build 108**；推送 tag 后由既有 CI 完成构建、签名安装、增量及
+公开发布门禁，结果见下文更新。
+
 ## 2026-11-22 抖音 signer-html 中途暂停修复与两个主页交付（v0.2.96 候选）
 
 用户报告两个抖音主页（大叶子✨、小丸子💕）批量下载在中途某 1 个作品处报
@@ -80,14 +104,14 @@ GUI 验收；用户 App 内旧任务仍保留，可在升级后继续或直接�
 `test_each_status_can_copy_its_own_work_link_without_automatic_clipboard_access`
 （下载中心复制按钮）出现与 v0.2.94 相同的 5 秒点击超时；本机五次复测通过，
 主线同套测试全绿，按先例定向重跑失败作业后全部通过并发布。拼写检查曾把
-测试夹具 `AAAAanother` 误判为 Aanother，仅更换夹具标识（`db753ee8`），
+测试夹具中一个刻意重复字母的标识曾被拼写检查误判，仅更换夹具标识（`db753ee8`），
 不影响标签构建产物。
 
 本机独立公开核验退出 0（报告
 `build/ReleaseVerification.noindex/release-v0.2.96-public.d5drogvt/`）：
 匿名 latest 与固定更新源一致、八资产齐全、完整 DMG 169,989,151 字节
 （SHA-256 `1cf348fea75c0e7f…`）与 build 106→107 增量 1,268,430 字节
-（SHA-256 `4586ba724118fdd5…`）实际下载核对一致，旧公钥验签通过，
+（SHA-256 以 `4586…` 开头）实际下载核对一致，旧公钥验签通过，
 增量还原的应用与完整包逐文件一致，冻结 helper 自检（含 Dolby Vision／
 HDR10+ 剪辑）通过，helper 身份
 `737b757582a76af73a733ef7aff602875105931c8ec9bd4227cb7c95b1fa8784`。

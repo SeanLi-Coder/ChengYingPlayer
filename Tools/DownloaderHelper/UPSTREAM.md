@@ -25,6 +25,30 @@ and pytest caches are ignored; they are not source or redistribution assets.
 
 ## Deliberate patches
 
+### JSON-wrapped Kuaishou video manifests and GraphQL captcha errors (2026-12-27)
+
+The current Kuaishou page response keeps its primary video URLs on a new CDN
+host outside `MEDIA_DOMAINS`. The same response still supplies fallback URLs on
+the existing trusted video CDNs, but now wraps those URL lists and the
+`manifestH265` / `videoResource` manifests in `{type: "json", json: ...}`
+descriptors. The representation objects also omit `videoCodec`. The parser
+unwraps both transport forms, falls back to codec hints only from the
+`manifestH265` and `videoResource` field/resource names when no explicit
+`videoCodec` exists, and keeps the existing highest-resolution selection and
+cross-codec rules. It does not widen the media host allowlist: the new primary
+host remains blocked, and bytes are accepted only from the site-provided
+fallback on an already trusted CDN. Missing or malformed wrappers yield no
+asset rather than a guessed candidate.
+
+GraphQL failures now pass the envelope's error messages through the existing
+site-error classifier before taking the possibly-null operation payload. A
+`Need captcha` response therefore raises the existing
+`verification_required` authentication error instead of an empty-detail
+identity error; it still stops and never attempts to solve or bypass the
+challenge. Regression tests cover the wrapped manifests, primary-host
+rejection, highest-resolution filtering, inferred codecs, and the GraphQL
+captcha envelope.
+
 ### Default playback routes supplied by a Douyin work
 
 Video and Live Photo probes try the four built-in default playback routes first.

@@ -377,7 +377,7 @@
     {
       "path": "app/kuaishou.py",
       "license": "GPL-3.0-or-later",
-      "sha256": "67a722a70b2c842261259ced3e43a4bbdb92bd303e57d5c15176fae26aa18460"
+      "sha256": "ed67a42cf28307d0748828b630110ec4a9b3e1804e533ac7f4b98e9ec507379e"
     },
     {
       "path": "app/instagram.py",

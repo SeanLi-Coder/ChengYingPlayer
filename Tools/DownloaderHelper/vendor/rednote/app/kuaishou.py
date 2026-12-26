@@ -335,11 +335,31 @@ def _object(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def _manifest_object(value: Any) -> dict:
+    """Return a manifest object, unwrapping the site's JSON descriptor."""
+    obj = _object(value)
+    for _ in range(2):
+        if not (obj.get("type") == "json" and "json" in obj):
+            break
+        obj = _object(obj.get("json"))
+    return obj
+
+
 def _urls(value: Any) -> list[str]:
     if isinstance(value, dict):
-        value = value.get("url")
+        if value.get("type") == "json" and "json" in value:
+            return _urls(value.get("json"))
+        return _urls(value.get("url"))
     if isinstance(value, str):
-        return [value] if is_media_url(value) else []
+        if is_media_url(value):
+            return [value]
+        try:
+            decoded = json.loads(value)
+        except (TypeError, ValueError):
+            return []
+        if isinstance(decoded, (dict, list)):
+            return _urls(decoded)
+        return []
     if isinstance(value, list):
         return list(dict.fromkeys(url for entry in value[:100] for url in _urls(entry)))
     return []
@@ -563,11 +583,14 @@ def parse_video(
     assets: list[RemoteAsset] = []
     bitrate_ranks: dict[int, int] = {}
     for field_name in ("manifest", "manifestH265", "videoResource"):
-        manifest = _object(photo.get(field_name))
-        roots = [manifest]
+        manifest = _manifest_object(photo.get(field_name))
+        roots = [(manifest, None)]
         if field_name == "videoResource":
-            roots.extend(_object(manifest.get(key)) for key in ("h264", "hevc", "h265"))
-        for root in roots:
+            roots.extend(
+                (_manifest_object(manifest.get(key)), key)
+                for key in ("h264", "hevc", "h265")
+            )
+        for root, resource_codec in roots:
             sets = root.get("adaptationSet", [])
             if isinstance(sets, dict):
                 sets = [sets]
@@ -581,10 +604,7 @@ def parse_video(
                     rep = _object(representation)
                     candidates = _urls(rep.get("url")) + _urls(rep.get("backupUrl"))
                     if candidates:
-                        codec_name = str(
-                            rep.get("videoCodec") or root.get("videoCodec") or ""
-                        ).lower()
-                        codec = {
+                        codec_map = {
                             "avc": "h264",
                             "h264": "h264",
                             "avc1": "h264",
@@ -593,7 +613,21 @@ def parse_video(
                             "hev1": "hevc",
                             "hvc1": "hevc",
                             "av1": "av1",
-                        }.get(codec_name)
+                        }
+                        explicit_codec = (
+                            rep.get("videoCodec") or root.get("videoCodec") or ""
+                        )
+                        if explicit_codec:
+                            codec = codec_map.get(str(explicit_codec).lower())
+                        else:
+                            # Current manifests dropped videoCodec. The field
+                            # and nested resource names still identify the codec
+                            # unambiguously; use them before comparing bitrates.
+                            codec_hint = resource_codec or {
+                                "manifest": "h264",
+                                "manifestH265": "hevc",
+                            }.get(field_name, "")
+                            codec = codec_map.get(codec_hint)
                         size = _positive(rep.get("fileSize"))
                         assets.append(
                             RemoteAsset(
@@ -1073,6 +1107,17 @@ def discover(
                         )
                     payload = _object(json.loads(raw))
                     if path == "/graphql":
+                        # GraphQL failures put the cause in the envelope and
+                        # leave the operation payload empty. Pass those fixed
+                        # error messages through the same classifier before
+                        # empty data can be mistaken for a site-structure change.
+                        graphql_errors = payload.get("errors")
+                        if isinstance(graphql_errors, list):
+                            for graphql_error in graphql_errors[:10]:
+                                response_error(
+                                    {"message": _object(graphql_error).get("message")},
+                                    url,
+                                )
                         payload = _object(_object(payload.get("data")).get(operation))
                     response_error(payload, url)
                     if is_profile and collector:
