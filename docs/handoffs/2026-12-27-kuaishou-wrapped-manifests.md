@@ -148,8 +148,38 @@ git diff --check
   Playwright 发现”作为本轮 7 条全通过的依据。用户 App 仍为 v0.2.96，
   源码修复须待随新版本发布后才进入安装版。
 
+## 发布与公开核验（2026-12-28）
+
+- 实现/标签提交：`0345f32a`（`v0.2.97` / build `108`）；分支
+  `qwen/kuaishou-video-download-fix`，已快进合并到 `main` 并推送。
+- 标签流水线 `51997088943`：首轮 `media-helper-tests` 通过，
+  `build-apple-silicon` 因未分配到 macOS hosted runner 在 15 分钟后被取消；
+  通过 GitHub UI 定向重跑失败作业，attempt 2 的 `build-apple-silicon` 于
+  2026-12-28 03:19 前通过，`publish-release` 成功。公开版本于
+  **北京时间 2026-12-28 03:20:31** 发布。
+- 主线流水线 `51996943484`：`build-apple-silicon` 在 attempt 1 用 45 分 10 秒
+  成功；其 `media-helper-tests` 在 attempt 1、2、3 均未取得 runner（15 分钟
+  排队后取消，steps 为空，不是测试断言失败），因此主线整 run 仍为 failure。
+  同一提交的标签 run 已实际通过全部测试和构建，不把 runner 排队取消伪报成
+  代码失败，也不改写或移动已推送的 tag。
+- 独立公开核验：`env -u PYTHONPATH python3 other/verify_public_release.py
+  --tag v0.2.97 --build 108 --previous-directory
+  build/ReleaseVerification.noindex/release-v0.2.96-public.d5drogvt
+  --delta-tool .build/sparkle-artifact/bin/BinaryDelta --helper-build-id
+  e52b428175bf6ba63cb3f691edf51168dd1d6d339bd81ddfedd7ddfe8d7baba9
+  --output-parent build/ReleaseVerification.noindex` 退出 0，报告目录
+  `build/ReleaseVerification.noindex/release-v0.2.97-public.lt9e1ra0/`。
+  报告确认匿名 latest 与固定更新源一致、8 个资产齐全、旧公钥验签通过、
+  完整 DMG 169,990,611 字节（SHA-256 以 `7e49ec5d…` 开头）与 build 107→108
+  增量 933,970 字节（SHA-256 以 `ffa9d320…` 开头）的完整字节一致，增量还原的
+  应用／签名／冻结 helper 与完整包逐项一致，测试卷卸载且测试 App 清理成功。
+  冻结 helper 自检（含 Cookie 离线测试、诊断 API、Dolby Vision／HDR10+ 剪辑）
+  通过；helper 身份 `e52b428175bf6ba63cb3f691edf51168dd1d6d339bd81ddfedd7ddfe8d7baba9`。
+- 测试卷与测试 App 均已清理；本机正式安装仍是 v0.2.96，未替换用户 App。
+
 ## 状态
 
 - 修复分支：`qwen/kuaishou-video-download-fix`
-- 版本：已把 `Configs/Deployment.xcconfig` 递增至 `0.2.97` / build `108`
-- 发布：尚未发布、尚未推送 tag；后续发布验证结果另记。
+- 版本：`0.2.97` / build `108`，已发布并经独立公开核验
+- 剩余边界：主线 CI 的 runner 排队取消（以上）；历史安装版升级由用户现有
+  自动更新流程完成。

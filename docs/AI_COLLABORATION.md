@@ -12,7 +12,7 @@
 这是澄影视界播放器，不是独立的 Local Video Cutter 项目。
 文档中的历史观察截至 **2026-09-25**；开始前以当前源码、用户新要求和实际测试为准。
 
-## 2026-12-27 快手 JSON 包装清单与 7 条最高画质交付（v0.2.97 候选）
+## 2026-12-27 快手 JSON 包装清单与 7 条最高画质交付（v0.2.97 已发布）
 
 用户给出 7 个快手 `/f/` 分享链接并要求最高画质。当前站点主视频地址改为
 此前不可信的 `*.djvod.ndcimgs.com`，同时仍提供旧可信 CDN 的 `backupUrl`；
@@ -32,9 +32,22 @@
 `/Users/lixiang/Downloads` 的原生作者目录。详细根因、命令、实站边界与
 清理见 [快手 JSON 包装清单交接](handoffs/2026-12-27-kuaishou-wrapped-manifests.md)。
 
-发布：基于 `28a2434b` 的 `qwen/kuaishou-video-download-fix`，候选
-**v0.2.97 / build 108**；推送 tag 后由既有 CI 完成构建、签名安装、增量及
-公开发布门禁，结果见下文更新。
+发布：基于 `28a2434b` 的 `qwen/kuaishou-video-download-fix`，实现与标签提交
+`0345f32a`，**v0.2.97 / build 108**，北京时间 **2026-12-28 03:20:31** 发布。
+标签流水线 `51997088943` 首轮 `build-apple-silicon` 因未分到 macOS runner
+取消，定向重跑 attempt 2 后成功，`media-helper-tests` 首轮已通过。
+主线 run `51996943484` 的 `build-apple-silicon` 通过，但 `media-helper-tests`
+多次重跑均因 runner 未分配在 15 分钟排队后取消（无测试步骤运行），该 run
+仍为 failure；没有移动 tag 或伪报通过。
+
+本机独立公开核验退出 0（报告
+`build/ReleaseVerification.noindex/release-v0.2.97-public.lt9e1ra0/`）：
+匿名 latest 与固定更新源一致、8 资产齐全、完整 DMG 169,990,611 字节
+（SHA-256 以 `7e49ec5d…` 开头）与 build 107→108 增量 933,970 字节
+（SHA-256 以 `ffa9d320…` 开头）完整下载并核对一致，旧公钥验签通过，
+增量还原的应用与完整包逐项一致，冻结 helper 自检通过且 helper 身份为
+`e52b428175bf6ba63cb3f691edf51168dd1d6d339bd81ddfedd7ddfe8d7baba9`。
+测试卷卸载、测试 App 清理成功；本机正式安装仍是 v0.2.96，未替换用户 App。
 
 ## 2026-11-22 抖音 signer-html 中途暂停修复与两个主页交付（v0.2.96 候选）
 
