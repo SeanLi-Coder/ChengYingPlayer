@@ -36,9 +36,10 @@
 `0345f32a`，**v0.2.97 / build 108**，北京时间 **2026-12-28 03:20:31** 发布。
 标签流水线 `51997088943` 首轮 `build-apple-silicon` 因未分到 macOS runner
 取消，定向重跑 attempt 2 后成功，`media-helper-tests` 首轮已通过。
-主线 run `51996943484` 的 `build-apple-silicon` 通过，但 `media-helper-tests`
-多次重跑均因 runner 未分配在 15 分钟排队后取消（无测试步骤运行），该 run
-仍为 failure；没有移动 tag 或伪报通过。
+旧主线 run `51996943484` 的 `build-apple-silicon` 通过，但 `media-helper-tests`
+多次重跑均因 runner 未分配在 15 分钟排队后取消（无测试步骤运行）。记录提交
+`f3cf0a02` 后的新主线 run `52172581429` 两个作业均 success（2026-12-28 06:02
+CST 完成），最终 main CI 通过；没有移动 tag 或伪报通过。
 
 本机独立公开核验退出 0（报告
 `build/ReleaseVerification.noindex/release-v0.2.97-public.lt9e1ra0/`）：

@@ -162,6 +162,10 @@ git diff --check
   排队后取消，steps 为空，不是测试断言失败），因此主线整 run 仍为 failure。
   同一提交的标签 run 已实际通过全部测试和构建，不把 runner 排队取消伪报成
   代码失败，也不改写或移动已推送的 tag。
+- 记录提交 `f3cf0a02` 后的最终主线 run `52172581429` 中，
+  `media-helper-tests`（21:15–21:36 UTC）与 `build-apple-silicon`
+  （21:15–22:02 UTC）均 success，最终 main CI 通过；旧 run 的 runner 取消
+  记录保留在历史中。
 - 独立公开核验：`env -u PYTHONPATH python3 other/verify_public_release.py
   --tag v0.2.97 --build 108 --previous-directory
   build/ReleaseVerification.noindex/release-v0.2.96-public.d5drogvt
