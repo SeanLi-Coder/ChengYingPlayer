@@ -132,6 +132,12 @@ git diff --check
 | 6 | `3xxkya7j82vwpw9` | 4,050,865 | `xqy` |
 | 7 | `3x6m5ayvzxe3f4s` | 4,926,577 | `刘老板` |
 
+下载完成后，`/Users/lixiang/Downloads` 下这 7 个文件已被移走；2026-12-28
+最终复核时在 `/Users/lixiang/Documents/SamsungDisk/快手/` 找到 7 个同名
+成品（另有作品 ID 命名的同内容副本），逐项字节数与 SHA-256 与本轮下载
+报告一致，文件时间也是下载时的 2026-12-27 03:23–03:24。本轮没有删除或
+移动它们，也没有重复下载、覆盖或修改原文件。
+
 实站路径说明（不把旁路探测写成完整 CI/App 验收）：
 
 - 修复后匿名 `MediaDownloader.discover → download_item` 曾完整跑通第 1 条

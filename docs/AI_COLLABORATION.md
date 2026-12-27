@@ -31,6 +31,8 @@
 完整解码通过、无 `.part` 残留，共 31,923,640 字节，保存在
 `/Users/lixiang/Downloads` 的原生作者目录。详细根因、命令、实站边界与
 清理见 [快手 JSON 包装清单交接](handoffs/2026-12-27-kuaishou-wrapped-manifests.md)。
+下载完成后它们被移出 Downloads；最终在
+`/Users/lixiang/Documents/SamsungDisk/快手/` 找到 7 个同名同 SHA-256 成品。
 
 发布：基于 `28a2434b` 的 `qwen/kuaishou-video-download-fix`，实现与标签提交
 `0345f32a`，**v0.2.97 / build 108**，北京时间 **2026-12-28 03:20:31** 发布。
